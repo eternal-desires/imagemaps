@@ -1,0 +1,123 @@
+plugins {
+    id 'java'
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+group = maven_group
+version = "${mod_version}+mc${minecraft_version}"
+
+base {
+    archivesName = archives_base_name
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+repositories {
+    maven { name = 'ParchmentMC'; url = 'https://maven.parchmentmc.org' }
+}
+
+loom {
+    accessWidenerPath = file('src/main/resources/imagemaps.accesswidener')
+    mods {
+        imagemaps {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'imagemaps_test'
+        enableGameTests = true
+        enableClientGameTests = true
+        eula = true
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.layered {
+        officialMojangMappings()
+        parchment("org.parchmentmc.data:parchment-${minecraft_version}:${parchment_version}@zip")
+    }
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.encoding = 'UTF-8'
+}
+
+tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+    doFirst {
+        delete file('build/run/clientGameTest/world'), file('build/run/clientGameTest/saves'), file('build/run/clientGameTest/screenshots')
+    }
+}
+
+// Production check of the remapped jar on a real Fabric dedicated server: ./build.sh prod.log prodCheck -Pprod_run=true
+if (findProperty('prod_run')?.toString()?.toLowerCase() == 'true') {
+    configurations { prodMods }
+    dependencies { prodMods "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}" }
+
+    def prodTestModJson = tasks.register('prodTestModJson') {
+        def src = file('src/gametest/resources/fabric.mod.json')
+        def out = layout.buildDirectory.file('tmp/prodTestMod/fabric.mod.json')
+        inputs.file(src)
+        outputs.file(out)
+        doLast {
+            def json = new groovy.json.JsonSlurper().parse(src)
+            json.entrypoints.remove('fabric-gametest')
+            json.entrypoints.remove('fabric-client-gametest')
+            out.get().asFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json))
+        }
+    }
+    def gametestJar = tasks.register('gametestJar', Jar) {
+        from(sourceSets.gametest.output) {
+            exclude 'fabric.mod.json'
+            include 'net/imagemaps/test/ImageMapsProdCheck*'
+        }
+        from(prodTestModJson)
+        archiveClassifier = 'gametest-dev'
+        destinationDirectory = layout.buildDirectory.dir('devlibs')
+    }
+    def remapGametestJar = tasks.register('remapGametestJar', net.fabricmc.loom.task.RemapJarTask) {
+        inputFile = gametestJar.flatMap { it.archiveFile }
+        archiveClassifier = 'gametest'
+        addNestedDependencies = false
+        classpath.from(tasks.named('jar'))
+        destinationDirectory = layout.buildDirectory.dir('prod-gametest')
+    }
+    tasks.register('prodCheck', net.fabricmc.loom.task.prod.ServerProductionRunTask) {
+        installerVersion = '1.1.0'
+        mods.from(tasks.named('remapJar'))
+        mods.from(remapGametestJar)
+        mods.from(configurations.prodMods)
+        def dir = file('run/prodCheck')
+        runDir = dir
+        jvmArgs.add('-Dimagemaps.prodcheck=true')
+        programArgs.add('nogui')
+        doFirst {
+            delete file("${dir}/world"), file("${dir}/imagemaps-prodcheck.txt")
+            dir.mkdirs()
+            file("${dir}/eula.txt").text = 'eula=true'
+            file("${dir}/server.properties").text = ['online-mode=false', 'level-type=flat', 'spawn-protection=0', 'view-distance=4', ''].join(System.lineSeparator())
+        }
+        doLast {
+            def report = file("${dir}/imagemaps-prodcheck.txt")
+            if (!report.exists() || !report.text.startsWith('PASS'))
+                throw new GradleException('Production check failed: ' + (report.exists() ? report.text : 'no report was written'))
+            println report.text
+        }
+    }
+}

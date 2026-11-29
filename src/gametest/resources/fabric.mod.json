@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "imagemaps_test",
+  "version": "1.0.0",
+  "name": "Image Maps Tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": ["net.imagemaps.test.ImageMapsGameTests"],
+    "fabric-client-gametest": ["net.imagemaps.test.ImageMapsClientTest"],
+    "server": ["net.imagemaps.test.ImageMapsProdCheck"]
+  },
+  "depends": {
+    "imagemaps": "*"
+  }
+}

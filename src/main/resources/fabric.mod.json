@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "imagemaps",
+  "version": "${version}",
+  "name": "Image Maps",
+  "description": "Server-side mod that turns images into wall, floor and ceiling map art. Place the top-left corner and the rest of the image is hung automatically.",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["net.imagemaps.ImageMaps"]
+  },
+  "accessWidener": "imagemaps.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "~1.21.8",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
