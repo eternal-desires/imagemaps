@@ -1,5 +1,8 @@
 # Image Maps (Fabric 1.21.8, server side only)
 
+> [!IMPORTANT]
+> This port of this mod was written fully by Claude Opus 5.5 and was supervised by me (eternity). 
+
 Turns images into map art hung in item frames. Players do not need the mod: everything they get is a vanilla filled
 map and vanilla item frames. Requires Fabric API on the server.
 
